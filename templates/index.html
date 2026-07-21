@@ -133,6 +133,9 @@
     <div class="meta">
       Model: <code>{{ model_id }}</code><br />
       Region: <code>{{ region }}</code>
+      <form method="post" action="{{ url_for('logout') }}" style="margin-top:8px;">
+        <button type="submit" style="padding:6px 12px;font-size:12px;background:transparent;border:1px solid var(--border);color:var(--muted);">Logout</button>
+      </form>
     </div>
   </header>
 
