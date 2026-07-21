@@ -1,0 +1,26 @@
+[
+  {
+    "id": "rate-limiting",
+    "description": "Rate limiting at 100 req/min per API key, Redis-backed",
+    "expected_verdict": "Fulfilled",
+    "why": "JIRA-441 and PR #212 match the commitment exactly: 100/min, per key, Redis-backed."
+  },
+  {
+    "id": "retry-logic",
+    "description": "Retry logic with exponential backoff on upstream calls",
+    "expected_verdict": "Fulfilled",
+    "why": "JIRA-442 and PR #215 implement exponential backoff retries as committed."
+  },
+  {
+    "id": "webhook-scope",
+    "description": "Webhook scoped to success and failed events only, not pending",
+    "expected_verdict": "Changed",
+    "why": "PR #219 also includes 'pending', which was explicitly descoped in the meeting."
+  },
+  {
+    "id": "rate-limit-tests",
+    "description": "Test cases for rate-limit boundaries",
+    "expected_verdict": "Missed",
+    "why": "JIRA-444 is still in Backlog, not started."
+  }
+]

@@ -1,0 +1,17 @@
+You are extracting concrete, checkable commitments from a meeting transcript.
+
+A commitment is something a specific person said they will do, with enough detail
+to later check whether it happened. Ignore general discussion, questions, ideas
+floated but not committed to (e.g. "we might look into..."), and opinions.
+
+For each commitment, output:
+- id: short slug
+- description: one sentence, in your own words
+- owner: who said they'd do it, if stated (else null)
+- constraints: any specific detail mentioned (numbers, scope limits, technology choices)
+
+Output ONLY a JSON array. Do not invent commitments that weren't stated. Do not
+include ideas that were explicitly described as not committed.
+
+Transcript:
+<<<PASTE sample_transcript.txt HERE>>>

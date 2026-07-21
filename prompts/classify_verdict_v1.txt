@@ -1,0 +1,17 @@
+You are comparing a commitment made in a meeting against evidence of what was
+actually delivered (Jira tickets and GitHub PRs). Classify the commitment as
+exactly one of:
+
+- Fulfilled: the evidence shows it was completed as described, including any
+  stated constraints
+- Changed: it was completed, but differs from what was committed (scope,
+  approach, or constraint changed)
+- Missed: there is no evidence it was done, or it explicitly was not done
+- Not Verifiable: there isn't enough evidence either way to decide
+
+Give a one-sentence justification citing the specific ticket/PR evidence.
+
+Output ONLY JSON: { "verdict": "...", "justification": "..." }
+
+Commitment: <<<one commitment from Step A output>>>
+Evidence: <<<PASTE sample_evidence.txt HERE>>>

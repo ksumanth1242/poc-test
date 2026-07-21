@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.Python
+.idea/
+.vscode/
+*.egg-info/
+.DS_Store

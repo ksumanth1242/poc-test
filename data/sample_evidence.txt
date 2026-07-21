@@ -1,0 +1,38 @@
+=== JIRA-441 ===
+Title: Add rate limiting to public API
+Status: Done
+Description: Implemented per-API-key rate limiting at 100 req/min. Counter is
+stored in Redis with a sliding window, so limits persist across service restarts.
+Linked PR: #212
+
+=== PR #212 ===
+Title: feat: Redis-backed rate limiter (100/min per key)
+Files changed: src/middleware/rate_limit.py, src/redis_client.py
+Merged to main.
+
+=== JIRA-442 ===
+Title: Retry logic for upstream calls
+Status: Done
+Description: Added exponential backoff retry (base 200ms, max 3 attempts) around
+all upstream HTTP calls.
+Linked PR: #215
+
+=== PR #215 ===
+Title: fix: exponential backoff retry wrapper for upstream client
+Merged to main.
+
+=== JIRA-443 ===
+Title: Webhook events for order lifecycle
+Status: Done
+Description: Webhook fires on success, failed, and pending order states.
+Linked PR: #219
+
+=== PR #219 ===
+Title: feat: webhook dispatch for success/failed/pending events
+Notes: Added pending as well since a downstream consumer asked for early visibility.
+Merged to main.
+
+=== JIRA-444 ===
+Title: Test coverage for rate limit boundaries
+Status: Backlog
+Description: Not yet started this sprint.

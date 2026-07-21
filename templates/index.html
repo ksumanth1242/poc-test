@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Promise Ledger / TrueUp — POC</title>
+  <style>
+    :root {
+      --bg: #0f1420;
+      --panel: #171d2b;
+      --panel-2: #1e2536;
+      --border: #2a3348;
+      --text: #e6ebf5;
+      --muted: #93a0b8;
+      --accent: #6c8cff;
+      --green: #2ecc71;
+      --amber: #f1c40f;
+      --red: #e74c3c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      padding: 24px 32px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    header h1 { margin: 0; font-size: 20px; }
+    header .meta { color: var(--muted); font-size: 13px; }
+    header .meta code { color: var(--accent); }
+    main { padding: 24px 32px; max-width: 1200px; margin: 0 auto; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .panel h2 { margin: 0 0 12px; font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+    pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 12.5px;
+      color: #cdd6ea;
+      max-height: 320px;
+      overflow: auto;
+    }
+    .runbar { display: flex; align-items: center; gap: 16px; margin: 24px 0; }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 12px 22px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity .15s;
+    }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .status { color: var(--muted); font-size: 14px; }
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      display: inline-block;
+      animation: spin .8s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .scorebar {
+      display: flex; align-items: center; gap: 16px;
+      padding: 16px 20px; border-radius: 12px; margin-bottom: 20px;
+      border: 1px solid var(--border); background: var(--panel-2);
+    }
+    .score-num { font-size: 28px; font-weight: 700; }
+    .badge {
+      padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 700;
+    }
+    .badge.pass { background: rgba(46,204,113,.15); color: var(--green); border: 1px solid var(--green); }
+    .badge.fail { background: rgba(231,76,60,.15); color: var(--red); border: 1px solid var(--red); }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;
+      border-left: 4px solid var(--border);
+    }
+    .card.Fulfilled { border-left-color: var(--green); }
+    .card.Changed { border-left-color: var(--amber); }
+    .card.Missed { border-left-color: var(--red); }
+    .card .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .card .desc { font-weight: 600; }
+    .verdict-tag { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .verdict-tag.Fulfilled { background: rgba(46,204,113,.15); color: var(--green); }
+    .verdict-tag.Changed { background: rgba(241,196,15,.15); color: var(--amber); }
+    .verdict-tag.Missed { background: rgba(231,76,60,.15); color: var(--red); }
+    .card .meta { color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+    .card .just { margin-top: 10px; font-size: 13.5px; color: #cdd6ea; }
+    .grade-row {
+      display: flex; align-items: center; gap: 12px; padding: 10px 0;
+      border-bottom: 1px solid var(--border); font-size: 14px;
+    }
+    .grade-row:last-child { border-bottom: none; }
+    .grade-row .mark { font-weight: 700; width: 54px; }
+    .grade-row .mark.ok { color: var(--green); }
+    .grade-row .mark.no { color: var(--red); }
+    .grade-row .cmp { color: var(--muted); font-size: 13px; margin-left: auto; white-space: nowrap; }
+    .grade-row .cmp b { color: var(--text); }
+    .error { color: var(--red); background: rgba(231,76,60,.1); border: 1px solid var(--red); padding: 12px 16px; border-radius: 10px; }
+    section { margin-top: 28px; }
+    section > h2 { font-size: 16px; margin: 0 0 14px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Promise Ledger / TrueUp</h1>
+      <div class="meta">Two-step mechanic: transcript &rarr; commitments &rarr; verdicts, graded against the answer key.</div>
+    </div>
+    <div class="meta">
+      Model: <code>{{ model_id }}</code><br />
+      Region: <code>{{ region }}</code>
+    </div>
+  </header>
+
+  <main>
+    <div class="grid">
+      <div class="panel">
+        <h2>Sample transcript (input)</h2>
+        <pre>{{ transcript }}</pre>
+      </div>
+      <div class="panel">
+        <h2>Sample evidence (JIRA / PRs)</h2>
+        <pre>{{ evidence }}</pre>
+      </div>
+    </div>
+
+    <div class="runbar">
+      <button id="runBtn">Run analysis</button>
+      <span class="status" id="status">Calls Bedrock live — expect ~20–30s.</span>
+    </div>
+
+    <div id="errorBox" class="error hidden"></div>
+
+    <div id="results" class="hidden">
+      <div class="scorebar">
+        <span class="score-num" id="scoreNum"></span>
+        <span id="scoreLabel" class="status"></span>
+        <span id="passBadge" class="badge"></span>
+      </div>
+
+      <section>
+        <h2>Step A &mdash; Extracted commitments <span class="status" id="countNote"></span></h2>
+        <div id="commitments"></div>
+      </section>
+
+      <section>
+        <h2>Grading vs answer key</h2>
+        <div class="panel" id="grading"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const runBtn = document.getElementById("runBtn");
+    const statusEl = document.getElementById("status");
+    const resultsEl = document.getElementById("results");
+    const errorBox = document.getElementById("errorBox");
+
+    runBtn.addEventListener("click", async () => {
+      runBtn.disabled = true;
+      errorBox.classList.add("hidden");
+      resultsEl.classList.add("hidden");
+      statusEl.innerHTML = '<span class="spinner"></span>Running two-step mechanic against Bedrock…';
+
+      try {
+        const res = await fetch("/api/run", { method: "POST" });
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || ("HTTP " + res.status));
+        render(data);
+        statusEl.textContent = "Done.";
+      } catch (err) {
+        errorBox.textContent = "Error: " + err.message;
+        errorBox.classList.remove("hidden");
+        statusEl.textContent = "Failed.";
+      } finally {
+        runBtn.disabled = false;
+      }
+    });
+
+    function esc(s) {
+      return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function render(data) {
+      document.getElementById("scoreNum").textContent = data.matched + "/" + data.total;
+      document.getElementById("scoreLabel").textContent = "verdicts matched the answer key (pass bar 3/4)";
+      const badge = document.getElementById("passBadge");
+      badge.textContent = data.passed ? "PASS" : "BELOW BAR";
+      badge.className = "badge " + (data.passed ? "pass" : "fail");
+
+      document.getElementById("countNote").textContent =
+        "· extracted " + data.commitments.length + " (expected 4, excluding the caching idea)";
+
+      const cWrap = document.getElementById("commitments");
+      cWrap.innerHTML = data.results.map(r => {
+        const c = r.commitment, v = r.result;
+        const verdict = v.verdict || "?";
+        return `
+          <div class="card ${esc(verdict)}">
+            <div class="top">
+              <span class="desc">${esc(c.description || c.id)}</span>
+              <span class="verdict-tag ${esc(verdict)}">${esc(verdict)}</span>
+            </div>
+            <div class="meta">Owner: ${esc(c.owner || "—")} · Constraints: ${esc(c.constraints || "none")}</div>
+            <div class="just">${esc(v.justification || "")}</div>
+          </div>`;
+      }).join("");
+
+      const gWrap = document.getElementById("grading");
+      gWrap.innerHTML = data.graded.map(row => {
+        const e = row.expected;
+        const ok = row.ok;
+        return `
+          <div class="grade-row">
+            <span class="mark ${ok ? "ok" : "no"}">${ok ? "PASS" : "FAIL"}</span>
+            <span>${esc(e.description)}</span>
+            <span class="cmp">expected <b>${esc(e.expected_verdict)}</b> · got <b>${esc(row.got || "—")}</b></span>
+          </div>`;
+      }).join("");
+
+      resultsEl.classList.remove("hidden");
+    }
+  </script>
+</body>
+</html>

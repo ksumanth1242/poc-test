@@ -1,0 +1,30 @@
+Sprint Planning — API Gateway Team
+Attendees: Priya (Eng Lead), Rahul (Backend), Meera (QA)
+
+Priya: Let's lock scope for this sprint. Rahul, what are you picking up?
+
+Rahul: I'll add rate limiting on the public API — 100 requests per minute per API key,
+backed by Redis so it survives restarts.
+
+Priya: Good. What about the flaky upstream calls we saw last week?
+
+Rahul: I'll add retry logic with exponential backoff on those upstream calls too.
+
+Priya: And the webhook event work?
+
+Rahul: Yeah, I'll ship the webhook, but I'm scoping it down — it'll only fire for
+"success" and "failed" events. Not "pending," we agreed that's noise for now.
+
+Priya: Right, we explicitly descoped pending last retro, good to keep that boundary.
+
+Priya: Meera, can you own test coverage for the rate limiter?
+
+Meera: Yep, I'll write test cases for the rate-limit boundaries — right at 100,
+just under, and just over — before we call this done.
+
+Priya: Great. Anything else worth flagging, even loosely?
+
+Rahul: We might look into caching the config lookups at some point, but that's not
+committed for this sprint, just an idea.
+
+Priya: Noted as an idea, not a commitment. Let's close there.
