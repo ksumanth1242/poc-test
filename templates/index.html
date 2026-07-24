@@ -122,6 +122,18 @@
     section { margin-top: 28px; }
     section > h2 { font-size: 16px; margin: 0 0 14px; }
     .hidden { display: none; }
+    .kpi-row { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0 20px; }
+    .kpi-tile { flex: 1 1 120px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+    .kpi-label { font-size: 12px; color: var(--muted); margin-bottom: 8px; white-space: nowrap; }
+    .kpi-value { font-size: 26px; font-weight: 600; color: var(--text); }
+    .jira-toggle { cursor: pointer; }
+    .jira-detail { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 14px; }
+    .detail-section { margin-bottom: 16px; }
+    .detail-section:last-child { margin-bottom: 0; }
+    .detail-section h4 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+    .detail-section ul { margin: 0; padding-left: 18px; font-size: 13.5px; color: #cdd6ea; }
+    .detail-section li { margin-bottom: 6px; }
+    .detail-section a { color: var(--accent); }
   </style>
 </head>
 <body>
@@ -157,6 +169,27 @@
     </div>
 
     <div id="errorBox" class="error hidden"></div>
+
+    <section>
+      <h2>Jira &mdash; tickets assigned to you <span class="status" id="jiraCount"></span></h2>
+      <div class="runbar">
+        <button id="jiraBtn">Fetch Jira tickets</button>
+        <span class="status" id="jiraStatus"></span>
+      </div>
+      <div id="jiraErrorBox" class="error hidden"></div>
+      <div id="jiraSpaces"></div>
+      <div id="jiraList"></div>
+    </section>
+
+    <section>
+      <h2>GitHub &mdash; issues &amp; PRs assigned to you <span class="status" id="githubCount"></span></h2>
+      <div class="runbar">
+        <button id="githubBtn">Fetch GitHub items</button>
+        <span class="status" id="githubStatus"></span>
+      </div>
+      <div id="githubErrorBox" class="error hidden"></div>
+      <div id="githubList"></div>
+    </section>
 
     <div id="results" class="hidden">
       <div class="scorebar">
@@ -247,6 +280,255 @@
       }).join("");
 
       resultsEl.classList.remove("hidden");
+    }
+
+    const jiraBtn = document.getElementById("jiraBtn");
+    const jiraStatus = document.getElementById("jiraStatus");
+    const jiraErrorBox = document.getElementById("jiraErrorBox");
+    const jiraList = document.getElementById("jiraList");
+    const jiraCount = document.getElementById("jiraCount");
+
+    jiraBtn.addEventListener("click", async () => {
+      jiraBtn.disabled = true;
+      jiraErrorBox.classList.add("hidden");
+      jiraList.innerHTML = "";
+      jiraCount.textContent = "";
+      jiraStatus.innerHTML = '<span class="spinner"></span>Fetching…';
+
+      try {
+        const res = await fetch("/api/jira-tickets");
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || ("HTTP " + res.status));
+
+        jiraCount.textContent = "· " + data.count + " ticket(s) assigned to you";
+        document.getElementById("jiraSpaces").innerHTML =
+          `<h2>Overall (all spaces combined)</h2>` + renderBoardStats(data.overall) +
+          `<h2>By space (exact Board tab data)</h2>` + renderSpaces(data.spaces);
+        jiraList.innerHTML = data.tickets.map(t => `
+          <div class="card" data-key="${esc(t.key)}">
+            <div class="top jira-toggle">
+              <span class="desc"><a href="${esc(t.url)}" target="_blank" style="color:inherit" onclick="event.stopPropagation()">${esc(t.key)}</a> &mdash; ${esc(t.title)}</span>
+              <span class="verdict-tag">${esc(t.status)}</span>
+            </div>
+            <div class="jira-detail hidden"></div>
+          </div>`).join("");
+        jiraList.querySelectorAll(".card").forEach(card => {
+          card.querySelector(".jira-toggle").addEventListener("click", () => toggleJiraDetail(card));
+        });
+        jiraStatus.textContent = "Done.";
+      } catch (err) {
+        jiraErrorBox.textContent = "Error: " + err.message;
+        jiraErrorBox.classList.remove("hidden");
+        jiraStatus.textContent = "Failed.";
+      } finally {
+        jiraBtn.disabled = false;
+      }
+    });
+
+    const githubBtn = document.getElementById("githubBtn");
+    const githubStatus = document.getElementById("githubStatus");
+    const githubErrorBox = document.getElementById("githubErrorBox");
+    const githubList = document.getElementById("githubList");
+    const githubCount = document.getElementById("githubCount");
+
+    githubBtn.addEventListener("click", async () => {
+      githubBtn.disabled = true;
+      githubErrorBox.classList.add("hidden");
+      githubList.innerHTML = "";
+      githubCount.textContent = "";
+      githubStatus.innerHTML = '<span class="spinner"></span>Fetching…';
+
+      try {
+        const res = await fetch("/api/github-items");
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || ("HTTP " + res.status));
+
+        githubCount.textContent = "· " + data.count + " item(s) assigned to you";
+        githubList.innerHTML = data.items.map(t => `
+          <div class="card" data-owner="${esc(t.owner)}" data-repo="${esc(t.repo)}" data-number="${t.number}">
+            <div class="top jira-toggle">
+              <span class="desc"><a href="${esc(t.url)}" target="_blank" style="color:inherit" onclick="event.stopPropagation()">${esc(t.key)}</a> &mdash; ${esc(t.title)} <span class="meta">(${esc(t.type)})</span></span>
+              <span class="verdict-tag">${esc(t.status)}</span>
+            </div>
+            <div class="jira-detail hidden"></div>
+          </div>`).join("");
+        githubList.querySelectorAll(".card").forEach(card => {
+          card.querySelector(".jira-toggle").addEventListener("click", () => toggleGithubDetail(card));
+        });
+        githubStatus.textContent = "Done.";
+      } catch (err) {
+        githubErrorBox.textContent = "Error: " + err.message;
+        githubErrorBox.classList.remove("hidden");
+        githubStatus.textContent = "Failed.";
+      } finally {
+        githubBtn.disabled = false;
+      }
+    });
+
+    const githubDetailCache = {};
+
+    async function toggleGithubDetail(card) {
+      const { owner, repo, number } = card.dataset;
+      const cacheKey = `${owner}/${repo}#${number}`;
+      const detailEl = card.querySelector(".jira-detail");
+
+      if (!detailEl.classList.contains("hidden")) {
+        detailEl.classList.add("hidden");
+        return;
+      }
+      detailEl.classList.remove("hidden");
+
+      if (githubDetailCache[cacheKey]) {
+        detailEl.innerHTML = renderGithubDetail(githubDetailCache[cacheKey]);
+        return;
+      }
+
+      detailEl.innerHTML = '<div class="status"><span class="spinner"></span>Loading details…</div>';
+      try {
+        const res = await fetch(`/api/github-items/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${number}`);
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || ("HTTP " + res.status));
+        githubDetailCache[cacheKey] = data;
+        detailEl.innerHTML = renderGithubDetail(data);
+      } catch (err) {
+        detailEl.innerHTML = `<div class="error">Error: ${esc(err.message)}</div>`;
+      }
+    }
+
+    function renderGithubDetail(d) {
+      const subtasks = jiraList_(d.linked_issues, "No linked work items.", l =>
+        `<li><a href="${esc(l.url)}" target="_blank">${esc(l.key)}</a> ${esc(l.title)} <span class="verdict-tag">${esc(l.status)}</span></li>`);
+
+      const activity = jiraList_(d.activity, "No activity history.", a =>
+        `<li><b>${esc(a.author || "Unknown")}</b> — ${esc(a.created)}<br>${esc(a.detail)}</li>`);
+
+      const comments = jiraList_(d.comments, "No comments.", c =>
+        `<li><b>${esc(c.author)}</b> — ${esc(c.created)}<br>${esc(c.body)}</li>`);
+
+      const reviews = jiraList_(d.reviews, "No reviews.", r =>
+        `<li><b>${esc(r.author)}</b> — ${esc(r.state)}${r.submitted_at ? " on " + esc(r.submitted_at) : ""}${r.body ? "<br>" + esc(r.body) : ""}</li>`);
+
+      const commits = jiraList_(d.commits, "No commits.", c =>
+        `<li><b>${esc(c.sha)}</b> ${esc(c.message)} &mdash; ${esc(c.author)} (${esc(c.date)})</li>`);
+
+      return `
+        <div class="detail-section">
+          <h4>Details</h4>
+          <div class="meta">
+            Type: ${esc(d.type)} &middot;
+            Author: ${esc(d.author || "—")} &middot;
+            Assignees: ${esc(d.assignees.join(", ") || "—")} &middot;
+            Labels: ${esc(d.labels.join(", ") || "—")} &middot;
+            Created: ${esc(d.created)} &middot;
+            Updated: ${esc(d.updated)}
+          </div>
+        </div>
+        <div class="detail-section"><h4>Description</h4><div class="just">${esc(d.description)}</div></div>
+        <div class="detail-section"><h4>Linked work items</h4>${subtasks}</div>
+        <div class="detail-section"><h4>Activity history</h4>${activity}</div>
+        <div class="detail-section"><h4>Comments</h4>${comments}</div>
+        <div class="detail-section"><h4>Reviews</h4>${reviews}</div>
+        <div class="detail-section"><h4>Commits</h4>${commits}</div>
+      `;
+    }
+
+    function renderSpaces(spaces) {
+      if (!spaces || !spaces.length) return "";
+      return spaces.map(s => `
+        <div class="panel" style="margin-bottom:16px;">
+          <h2>${esc(s.name)} <span class="status">(${esc(s.key)} &middot; ${esc(s.scope)} &middot; ${s.total} ticket(s)${s.truncated ? ", truncated" : ""})</span></h2>
+          ${renderBoardStats(s.stats)}
+        </div>`).join("");
+    }
+
+    function renderBoardStats(stats) {
+      if (!stats) return "";
+      const tiles = stats.stages.map(s => `
+        <div class="kpi-tile">
+          <div class="kpi-label">${esc(s.label)}</div>
+          <div class="kpi-value">${s.count}</div>
+        </div>`).join("");
+      const otherTile = stats.other > 0 ? `
+        <div class="kpi-tile">
+          <div class="kpi-label">Other</div>
+          <div class="kpi-value">${stats.other}</div>
+        </div>` : "";
+      return `<div class="kpi-row">${tiles}${otherTile}</div>`;
+    }
+
+    const jiraDetailCache = {};
+
+    async function toggleJiraDetail(card) {
+      const key = card.dataset.key;
+      const detailEl = card.querySelector(".jira-detail");
+
+      if (!detailEl.classList.contains("hidden")) {
+        detailEl.classList.add("hidden");
+        return;
+      }
+      detailEl.classList.remove("hidden");
+
+      if (jiraDetailCache[key]) {
+        detailEl.innerHTML = renderJiraDetail(jiraDetailCache[key]);
+        return;
+      }
+
+      detailEl.innerHTML = '<div class="status"><span class="spinner"></span>Loading details…</div>';
+      try {
+        const res = await fetch(`/api/jira-tickets/${encodeURIComponent(key)}`);
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || ("HTTP " + res.status));
+        jiraDetailCache[key] = data;
+        detailEl.innerHTML = renderJiraDetail(data);
+      } catch (err) {
+        detailEl.innerHTML = `<div class="error">Error: ${esc(err.message)}</div>`;
+      }
+    }
+
+    function jiraList_(items, emptyText, render) {
+      return items.length
+        ? `<ul>${items.map(render).join("")}</ul>`
+        : `<div class="status">${emptyText}</div>`;
+    }
+
+    function renderJiraDetail(d) {
+      const subtasks = jiraList_(d.subtasks, "No subtasks.", s =>
+        `<li><b>${esc(s.key)}</b> ${esc(s.title)} <span class="verdict-tag">${esc(s.status)}</span></li>`);
+
+      const linked = jiraList_(d.linked_issues, "No linked work items.", l =>
+        `<li>${esc(l.relation)} <b>${esc(l.key)}</b> ${esc(l.title)} <span class="verdict-tag">${esc(l.status)}</span></li>`);
+
+      const confluence = jiraList_(d.confluence_links, "No linked Confluence content.", c =>
+        `<li><a href="${esc(c.url)}" target="_blank">${esc(c.title)}</a></li>`);
+
+      const activity = jiraList_(d.activity, "No activity history.", a =>
+        `<li><b>${esc(a.author || "Unknown")}</b> — ${esc(a.created)}<br>${a.changes.map(esc).join("<br>")}</li>`);
+
+      const comments = jiraList_(d.comments, "No comments.", c =>
+        `<li><b>${esc(c.author || "Unknown")}</b> — ${esc(c.created)}<br>${esc(c.body)}</li>`);
+
+      const worklog = jiraList_(d.worklog, "No work log entries.", w =>
+        `<li><b>${esc(w.author || "Unknown")}</b> logged ${esc(w.time_spent)} on ${esc(w.started)}${w.comment ? "<br>" + esc(w.comment) : ""}</li>`);
+
+      return `
+        <div class="detail-section">
+          <h4>Details</h4>
+          <div class="meta">
+            Priority: ${esc(d.priority || "—")} &middot;
+            Assignee: ${esc(d.assignee || "—")} &middot;
+            Reporter: ${esc(d.reporter || "—")} &middot;
+            Created: ${esc(d.created)} &middot;
+            Updated: ${esc(d.updated)}
+          </div>
+        </div>
+        <div class="detail-section"><h4>Description</h4><div class="just">${esc(d.description)}</div></div>
+        <div class="detail-section"><h4>Subtasks</h4>${subtasks}</div>
+        <div class="detail-section"><h4>Linked work items</h4>${linked}</div>
+        <div class="detail-section"><h4>Confluence content</h4>${confluence}</div>
+        <div class="detail-section"><h4>Activity history</h4>${activity}</div>
+        <div class="detail-section"><h4>Comments</h4>${comments}</div>
+        <div class="detail-section"><h4>Work log</h4>${worklog}</div>
+      `;
     }
   </script>
 </body>

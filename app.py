@@ -29,6 +29,8 @@ from flask import (
     url_for,
 )
 
+import fetch_github_items
+import fetch_jira_tickets
 import run_poc
 
 app = Flask(__name__)
@@ -107,6 +109,57 @@ def api_run():
         return jsonify(run_poc.run_pipeline())
     except Exception as exc:  # surface the failure to the UI instead of a 500 page
         return jsonify({"error": str(exc)}), 500
+
+
+@app.get("/api/jira-tickets")
+@login_required
+def api_jira_tickets():
+    try:
+        issues = fetch_jira_tickets.fetch_my_issues()
+        spaces = fetch_jira_tickets.fetch_all_spaces_board_stats()
+    except Exception as exc:  # surface the failure to the UI instead of a 500 page
+        return jsonify({"error": str(exc)}), 500
+    tickets = [fetch_jira_tickets.to_summary(issue) for issue in issues]
+    overall = fetch_jira_tickets.aggregate_board_stats(spaces)
+    return jsonify(
+        {
+            "tickets": tickets,
+            "count": len(tickets),
+            "spaces": spaces,
+            "overall": overall,
+        }
+    )
+
+
+@app.get("/api/jira-tickets/<key>")
+@login_required
+def api_jira_ticket_detail(key):
+    try:
+        detail = fetch_jira_tickets.fetch_issue_detail(key)
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 500
+    return jsonify(detail)
+
+
+@app.get("/api/github-items")
+@login_required
+def api_github_items():
+    try:
+        items = fetch_github_items.fetch_my_items()
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 500
+    summaries = [fetch_github_items.to_summary(item) for item in items]
+    return jsonify({"items": summaries, "count": len(summaries)})
+
+
+@app.get("/api/github-items/<owner>/<repo>/<int:number>")
+@login_required
+def api_github_item_detail(owner, repo, number):
+    try:
+        detail = fetch_github_items.fetch_item_detail(owner, repo, number)
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 500
+    return jsonify(detail)
 
 
 if __name__ == "__main__":
